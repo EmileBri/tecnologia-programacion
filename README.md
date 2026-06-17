@@ -1,6 +1,6 @@
 # Tecnología de Programación, 1° cuatrimestre MCID
 
-Tareas de la materia Tecnología de Programación, Maestría en Ciencias e Ingeniería de Datos (MCID).
+Tareas de la materia Tecnología de Programación, Maestría en Ciencias e Ingeniería de Datos (MCID, FIC-UAT).
 
 ## Contenido
 
