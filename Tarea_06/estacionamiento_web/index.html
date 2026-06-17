@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Estacionamiento</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+<div class="container mt-5">
+
+  <h1 class="text-center mb-5">Estacionamiento</h1>
+
+  <!-- Sección de Entrada de Vehículos -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">Registrar Entrada de Vehículo</h5>
+      <div class="row g-3">
+        <div class="col">
+          <input id="placa" class="form-control" placeholder="Placa del vehículo">
+        </div>
+        <div class="col">
+          <input id="marca" class="form-control" placeholder="Marca del vehículo">
+        </div>
+        <div class="col">
+          <input id="modelo" class="form-control" placeholder="Modelo del vehículo">
+        </div>
+        <div class="col">
+          <select id="tipo" class="form-select">
+            <option value="Normal">Lugar Normal</option>
+            <option value="Discapacidad">Discapacidad</option>
+            <option value="Adulto Mayor">Adulto Mayor</option>
+            <option value="Mujer Embarazada">Mujer Embarazada</option>
+            <option value="Lugar con Carga Eléctrica">Carga Eléctrica</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <button onclick="registrarEntrada()" class="btn btn-success">Registrar Entrada</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sección de Salida y Cobro -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">Procesar Salida y Cobro</h5>
+      <div class="row g-3">
+        <div class="col">
+          <label class="form-label">Folio para registrar salida</label>
+          <input id="folioSalida" class="form-control" placeholder="Número de folio">
+          <button onclick="registrarSalida()" class="btn btn-outline-secondary w-100 mt-2">Registrar Salida</button>
+        </div>
+        <div class="col">
+          <label class="form-label">Folio para cobrar</label>
+          <input id="folioCobro" class="form-control" placeholder="Número de folio">
+          <button onclick="procesarCobro()" class="btn btn-danger w-100 mt-2">Procesar Cobro</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sección de Administración -->
+  <div class="card mb-4">
+    <div class="card-body">
+      <h5 class="card-title">Administración y Reportes</h5>
+      <div class="row g-3">
+        <div class="col-md-4">
+          <div class="d-grid gap-2">
+            <button onclick="generarReporteDelDia()" class="btn btn-info">Generar Reporte del Día</button>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Seleccionar fecha para ver ingresos</label>
+          <input type="date" id="fechaSeleccionada" class="form-control">
+        </div>
+        <div class="col-md-4">
+          <div class="d-grid gap-2">
+            <button onclick="mostrarIngresosPorFecha()" class="btn btn-primary mt-4">Ver Ingresos</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Resumen del Estacionamiento -->
+  <div class="card text-center mb-5">
+    <div class="card-body">
+      <h2>Vehículos dentro del estacionamiento: <strong id="vehiculosDentro">0</strong>/50</h2>
+      <h2>Dinero recaudado hoy: $<strong id="dineroHoy">0.00</strong></h2>
+      <h2 id="ingresosFechaEspecifica" class="text-primary"></h2>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- Vehículos Actualmente en el Estacionamiento -->
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body">
+          <h4 class="text-success text-center mb-4">Vehículos Actualmente en el Estacionamiento</h4>
+          <div id="listaVehiculosDentro"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Vehículos que Salieron y Faltan por Cobrar -->
+    <div class="col-lg-6">
+      <div class="card">
+        <div class="card-body">
+          <h4 class="text-danger text-center mb-4">Vehículos que Salieron - Faltan por Cobrar</h4>
+          <div id="listaPendientesCobro"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Variables globales para almacenar la información
+let listaVehiculos = [];  // Aquí guardamos todos los vehículos
+let siguienteFolio = 1;   // El siguiente número de folio a asignar
+let totalDineroHoy = 0;   // El dinero recaudado hoy
+
+// Función para registrar la entrada de un vehículo
+function registrarEntrada() {
+  // Obtener los valores de los campos
+  let placa = document.getElementById("placa").value.trim();
+  let marca = document.getElementById("marca").value.trim();
+  let modelo = document.getElementById("modelo").value.trim();
+  let tipo = document.getElementById("tipo").value;
+
+  // Verificar que todos los campos estén llenos
+  if (placa === "" || marca === "" || modelo === "") {
+    alert("Por favor, complete todos los campos: Placa, Marca y Modelo");
+    return;
+  }
+
+  // Contar cuántos vehículos están actualmente en el estacionamiento
+  let vehiculosDentro = 0;
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].salida === null) {
+      vehiculosDentro = vehiculosDentro + 1;
+    }
+  }
+
+  // Verificar si hay espacio disponible
+  if (vehiculosDentro >= 50) {
+    alert("¡El estacionamiento está lleno! No hay espacio disponible.");
+    return;
+  }
+
+  // Verificar disponibilidad de lugares especiales
+  if (tipo !== "Normal") {
+    let lugaresEspecialesOcupados = 0;
+    for (let i = 0; i < listaVehiculos.length; i++) {
+      if (listaVehiculos[i].salida === null && listaVehiculos[i].tipo !== "Normal") {
+        lugaresEspecialesOcupados = lugaresEspecialesOcupados + 1;
+      }
+    }
+    
+    // Asumimos que hay 10 lugares especiales en total
+    if (lugaresEspecialesOcupados >= 10) {
+      alert("Lo sentimos, no hay lugares disponibles para " + tipo);
+      return;
+    }
+  }
+
+  // Crear un nuevo objeto vehículo con todos los datos
+  let nuevoVehiculo = {
+    folio: siguienteFolio,
+    placa: placa.toUpperCase(),
+    marca: marca,
+    modelo: modelo,
+    tipo: tipo,
+    entrada: new Date(),  // Guardamos la fecha y hora actual
+    salida: null,         // Aún no ha salido
+    pagado: false         // Aún no ha pagado
+  };
+
+  // Agregar el vehículo a la lista
+  listaVehiculos.push(nuevoVehiculo);
+
+  // Incrementar el número de folio para el próximo vehículo
+  siguienteFolio = siguienteFolio + 1;
+
+  // Limpiar los campos de entrada
+  document.getElementById("placa").value = "";
+  document.getElementById("marca").value = "";
+  document.getElementById("modelo").value = "";
+
+  // Generar el boleto de estacionamiento
+  generarBoletoEstacionamiento(nuevoVehiculo);
+
+  // Mostrar mensaje de confirmación
+  alert("Vehículo registrado exitosamente. Folio asignado: " + nuevoVehiculo.folio);
+  
+  // Actualizar la visualización
+  actualizarPantalla();
+}
+
+// Función para registrar la salida de un vehículo
+function registrarSalida() {
+  let folioIngresado = document.getElementById("folioSalida").value;
+  
+  // Verificar que se haya ingresado un folio
+  if (folioIngresado === "") {
+    alert("Por favor, ingrese un número de folio");
+    return;
+  }
+  
+  let folioNumero = Number(folioIngresado);
+  
+  // Buscar el vehículo con el folio ingresado
+  let vehiculoEncontrado = null;
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].folio === folioNumero) {
+      vehiculoEncontrado = listaVehiculos[i];
+      break;
+    }
+  }
+  
+  // Si no se encuentra el vehículo
+  if (vehiculoEncontrado === null) {
+    alert("No se encontró un vehículo con el folio " + folioNumero);
+    return;
+  }
+  
+  // Si el vehículo ya salió
+  if (vehiculoEncontrado.salida !== null) {
+    alert("Este vehículo ya registró su salida");
+    return;
+  }
+  
+  // Registrar la salida
+  vehiculoEncontrado.salida = new Date();
+  
+  // Limpiar el campo de entrada
+  document.getElementById("folioSalida").value = "";
+  
+  // Mostrar mensaje de confirmación
+  alert("Salida registrada para el vehículo con folio " + folioNumero);
+  
+  // Actualizar la pantalla
+  actualizarPantalla();
+}
+
+// Función para procesar el cobro de un vehículo
+function procesarCobro() {
+  let folioIngresado = document.getElementById("folioCobro").value;
+  
+  // Verificar que se haya ingresado un folio
+  if (folioIngresado === "") {
+    alert("Por favor, ingrese un número de folio");
+    return;
+  }
+  
+  let folioNumero = Number(folioIngresado);
+  
+  // Buscar el vehículo con el folio ingresado
+  let vehiculoEncontrado = null;
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].folio === folioNumero) {
+      vehiculoEncontrado = listaVehiculos[i];
+      break;
+    }
+  }
+  
+  // Si no se encuentra el vehículo
+  if (vehiculoEncontrado === null) {
+    alert("No se encontró un vehículo con el folio " + folioNumero);
+    return;
+  }
+  
+  // Si el vehículo aún no ha salido
+  if (vehiculoEncontrado.salida === null) {
+    alert("Este vehículo aún no ha registrado su salida");
+    return;
+  }
+  
+  // Si el vehículo ya pagó
+  if (vehiculoEncontrado.pagado === true) {
+    alert("Este vehículo ya realizó el pago");
+    return;
+  }
+  
+  // Calcular el tiempo estacionado en minutos
+  let tiempoEntrada = vehiculoEncontrado.entrada.getTime();
+  let tiempoSalida = vehiculoEncontrado.salida.getTime();
+  let minutosEstacionado = Math.round((tiempoSalida - tiempoEntrada) / 60000);
+  
+  // Calcular el precio a cobrar
+  let precio = 10; // Precio base por menos de 15 minutos
+  
+  if (minutosEstacionado >= 15 && minutosEstacionado < 30) {
+    precio = 17; // Precio por entre 15 y 30 minutos
+  } else if (minutosEstacionado >= 30) {
+    // Por cada 30 minutos o fracción, se cobra $17
+    precio = Math.ceil(minutosEstacionado / 30) * 17;
+  }
+  
+  // Marcar como pagado y sumar al total
+  vehiculoEncontrado.pagado = true;
+  totalDineroHoy = totalDineroHoy + precio;
+  
+  // Limpiar el campo de entrada
+  document.getElementById("folioCobro").value = "";
+  
+  // Mostrar mensaje de confirmación
+  alert("Cobro realizado: $" + precio + " por " + minutosEstacionado + " minutos");
+  
+  // Actualizar la pantalla
+  actualizarPantalla();
+}
+
+// Función para generar un boleto de estacionamiento en formato TXT
+function generarBoletoEstacionamiento(vehiculo) {
+  // Formatear la fecha y hora de entrada
+  let fechaEntrada = vehiculo.entrada.toLocaleString();
+  
+  // Crear el contenido del boleto
+  let contenidoBoleto = "BOLETO DE ESTACIONAMIENTO\n";
+  contenidoBoleto += "========================\n";
+  contenidoBoleto += "Folio: " + vehiculo.folio + "\n";
+  contenidoBoleto += "Placa: " + vehiculo.placa + "\n";
+  contenidoBoleto += "Marca: " + vehiculo.marca + "\n";
+  contenidoBoleto += "Modelo: " + vehiculo.modelo + "\n";
+  contenidoBoleto += "Tipo de lugar: " + vehiculo.tipo + "\n";
+  contenidoBoleto += "Hora de entrada: " + fechaEntrada + "\n";
+  contenidoBoleto += "========================\n";
+  contenidoBoleto += "Conserve este boleto para su salida\n";
+  
+  // Crear y descargar el archivo
+  const blob = new Blob([contenidoBoleto], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = 'boleto_' + vehiculo.folio + '.txt';
+  document.body.appendChild(enlace);
+  enlace.click();
+  document.body.removeChild(enlace);
+  URL.revokeObjectURL(url);
+}
+
+// Función para generar un reporte del día
+function generarReporteDelDia() {
+  let fechaHoy = new Date();
+  let inicioDia = new Date(fechaHoy.getFullYear(), fechaHoy.getMonth(), fechaHoy.getDate()).getTime();
+  let finDia = inicioDia + (24 * 60 * 60 * 1000);
+  
+  // Filtrar vehículos que entraron hoy
+  let vehiculosHoy = [];
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].entrada.getTime() >= inicioDia && listaVehiculos[i].entrada.getTime() < finDia) {
+      vehiculosHoy.push(listaVehiculos[i]);
+    }
+  }
+  
+  // Calcular ingresos de hoy
+  let ingresosHoy = 0;
+  let vehiculosPagadosHoy = [];
+  
+  for (let i = 0; i < vehiculosHoy.length; i++) {
+    if (vehiculosHoy[i].pagado) {
+      vehiculosPagadosHoy.push(vehiculosHoy[i]);
+      
+      // Calcular el precio pagado por este vehículo
+      let tiempoEntrada = vehiculosHoy[i].entrada.getTime();
+      let tiempoSalida = vehiculosHoy[i].salida.getTime();
+      let minutosEstacionado = Math.round((tiempoSalida - tiempoEntrada) / 60000);
+      
+      let precio = 10;
+      if (minutosEstacionado >= 15 && minutosEstacionado < 30) {
+        precio = 17;
+      } else if (minutosEstacionado >= 30) {
+        precio = Math.ceil(minutosEstacionado / 30) * 17;
+      }
+      
+      ingresosHoy = ingresosHoy + precio;
+    }
+  }
+  
+  // Contar vehículos por tipo
+  let contadorNormal = 0;
+  let contadorDiscapacidad = 0;
+  let contadorAdultoMayor = 0;
+  let contadorEmbarazada = 0;
+  let contadorCargaElectrica = 0;
+  
+  for (let i = 0; i < vehiculosHoy.length; i++) {
+    if (vehiculosHoy[i].tipo === "Normal") contadorNormal++;
+    else if (vehiculosHoy[i].tipo === "Discapacidad") contadorDiscapacidad++;
+    else if (vehiculosHoy[i].tipo === "Adulto Mayor") contadorAdultoMayor++;
+    else if (vehiculosHoy[i].tipo === "Mujer Embarazada") contadorEmbarazada++;
+    else if (vehiculosHoy[i].tipo === "Lugar con Carga Eléctrica") contadorCargaElectrica++;
+  }
+  
+  // Crear el contenido del reporte
+  let contenidoReporte = "REPORTE DEL DÍA - ESTACIONAMIENTO\n";
+  contenidoReporte += "==================================\n";
+  contenidoReporte += "Fecha: " + fechaHoy.toLocaleDateString() + "\n";
+  contenidoReporte += "Vehículos ingresados: " + vehiculosHoy.length + "\n";
+  contenidoReporte += "Vehículos pagados: " + vehiculosPagadosHoy.length + "\n";
+  contenidoReporte += "Ingresos totales: $" + ingresosHoy.toFixed(2) + "\n\n";
+  contenidoReporte += "DETALLE POR TIPO DE LUGAR:\n";
+  contenidoReporte += "Normal: " + contadorNormal + " vehículos\n";
+  contenidoReporte += "Discapacidad: " + contadorDiscapacidad + " vehículos\n";
+  contenidoReporte += "Adulto Mayor: " + contadorAdultoMayor + " vehículos\n";
+  contenidoReporte += "Mujer Embarazada: " + contadorEmbarazada + " vehículos\n";
+  contenidoReporte += "Carga Eléctrica: " + contadorCargaElectrica + " vehículos\n";
+  
+  // Crear y descargar el archivo
+  const blob = new Blob([contenidoReporte], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const enlace = document.createElement('a');
+  enlace.href = url;
+  enlace.download = 'reporte_' + fechaHoy.toISOString().split('T')[0] + '.txt';
+  document.body.appendChild(enlace);
+  enlace.click();
+  document.body.removeChild(enlace);
+  URL.revokeObjectURL(url);
+}
+
+// Función para mostrar ingresos por fecha específica
+function mostrarIngresosPorFecha() {
+  let fechaSeleccionada = document.getElementById("fechaSeleccionada").value;
+  
+  if (fechaSeleccionada === "") {
+    alert("Por favor, seleccione una fecha");
+    return;
+  }
+  
+  let fecha = new Date(fechaSeleccionada);
+  let inicioDia = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate()).getTime();
+  let finDia = inicioDia + (24 * 60 * 60 * 1000);
+  
+  // Filtrar vehículos que entraron en la fecha seleccionada
+  let vehiculosFecha = [];
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].entrada.getTime() >= inicioDia && listaVehiculos[i].entrada.getTime() < finDia) {
+      vehiculosFecha.push(listaVehiculos[i]);
+    }
+  }
+  
+  // Calcular ingresos de la fecha seleccionada
+  let ingresosFecha = 0;
+  let vehiculosPagadosFecha = [];
+  
+  for (let i = 0; i < vehiculosFecha.length; i++) {
+    if (vehiculosFecha[i].pagado) {
+      vehiculosPagadosFecha.push(vehiculosFecha[i]);
+      
+      // Calcular el precio pagado por este vehículo
+      let tiempoEntrada = vehiculosFecha[i].entrada.getTime();
+      let tiempoSalida = vehiculosFecha[i].salida.getTime();
+      let minutosEstacionado = Math.round((tiempoSalida - tiempoEntrada) / 60000);
+      
+      let precio = 10;
+      if (minutosEstacionado >= 15 && minutosEstacionado < 30) {
+        precio = 17;
+      } else if (minutosEstacionado >= 30) {
+        precio = Math.ceil(minutosEstacionado / 30) * 17;
+      }
+      
+      ingresosFecha = ingresosFecha + precio;
+    }
+  }
+  
+  // Mostrar los resultados en pantalla
+  let textoResultado = "Ingresos del " + fecha.toLocaleDateString() + ": $" + 
+                      ingresosFecha.toFixed(2) + " (" + vehiculosPagadosFecha.length + " vehículos)";
+  
+  document.getElementById("ingresosFechaEspecifica").innerText = textoResultado;
+}
+
+// Función para actualizar toda la pantalla
+function actualizarPantalla() {
+  // Contar vehículos dentro del estacionamiento
+  let vehiculosDentro = 0;
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].salida === null) {
+      vehiculosDentro = vehiculosDentro + 1;
+    }
+  }
+  
+  // Actualizar el resumen
+  document.getElementById("vehiculosDentro").innerText = vehiculosDentro;
+  document.getElementById("dineroHoy").innerText = totalDineroHoy.toFixed(2);
+  
+  // Actualizar la lista de vehículos dentro del estacionamiento
+  let htmlVehiculosDentro = "";
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].salida === null) {
+      // Determinar el color del badge según el tipo
+      let claseBadge = "bg-secondary";
+      if (listaVehiculos[i].tipo === "Discapacidad") claseBadge = "bg-primary";
+      else if (listaVehiculos[i].tipo === "Adulto Mayor") claseBadge = "bg-warning";
+      else if (listaVehiculos[i].tipo === "Mujer Embarazada") claseBadge = "bg-info";
+      else if (listaVehiculos[i].tipo === "Lugar con Carga Eléctrica") claseBadge = "bg-success";
+      
+      htmlVehiculosDentro += "<div class='alert alert-success mb-2 d-flex justify-content-between align-items-center'>";
+      htmlVehiculosDentro += "<div>Folio " + listaVehiculos[i].folio + " → " + listaVehiculos[i].placa + "</div>";
+      htmlVehiculosDentro += "<span class='badge " + claseBadge + "'>" + listaVehiculos[i].tipo + "</span>";
+      htmlVehiculosDentro += "</div>";
+    }
+  }
+  
+  if (htmlVehiculosDentro === "") {
+    document.getElementById("listaVehiculosDentro").innerHTML = "<p class='text-muted text-center'>No hay vehículos en el estacionamiento</p>";
+  } else {
+    document.getElementById("listaVehiculosDentro").innerHTML = htmlVehiculosDentro;
+  }
+  
+  // Actualizar la lista de vehículos pendientes de cobro
+  let htmlPendientesCobro = "";
+  for (let i = 0; i < listaVehiculos.length; i++) {
+    if (listaVehiculos[i].salida !== null && listaVehiculos[i].pagado === false) {
+      // Calcular el tiempo estacionado y el precio
+      let tiempoEntrada = listaVehiculos[i].entrada.getTime();
+      let tiempoSalida = listaVehiculos[i].salida.getTime();
+      let minutosEstacionado = Math.round((tiempoSalida - tiempoEntrada) / 60000);
+      
+      let precio = 10;
+      if (minutosEstacionado >= 15 && minutosEstacionado < 30) {
+        precio = 17;
+      } else if (minutosEstacionado >= 30) {
+        precio = Math.ceil(minutosEstacionado / 30) * 17;
+      }
+      
+      // Determinar el color del badge según el tipo
+      let claseBadge = "bg-secondary";
+      if (listaVehiculos[i].tipo === "Discapacidad") claseBadge = "bg-primary";
+      else if (listaVehiculos[i].tipo === "Adulto Mayor") claseBadge = "bg-warning";
+      else if (listaVehiculos[i].tipo === "Mujer Embarazada") claseBadge = "bg-info";
+      else if (listaVehiculos[i].tipo === "Lugar con Carga Eléctrica") claseBadge = "bg-success";
+      
+      htmlPendientesCobro += "<div class='alert alert-warning mb-2'>";
+      htmlPendientesCobro += "<div class='d-flex justify-content-between mb-1'>";
+      htmlPendientesCobro += "<div>Folio " + listaVehiculos[i].folio + " → " + listaVehiculos[i].placa + "</div>";
+      htmlPendientesCobro += "<span class='badge " + claseBadge + "'>" + listaVehiculos[i].tipo + "</span>";
+      htmlPendientesCobro += "</div>";
+      htmlPendientesCobro += "<div class='d-flex justify-content-between align-items-center'>";
+      htmlPendientesCobro += "<small class='text-muted'>Tiempo: " + minutosEstacionado + " minutos</small>";
+      htmlPendientesCobro += "<strong class='text-danger'>$" + precio + "</strong>";
+      htmlPendientesCobro += "</div>";
+      htmlPendientesCobro += "</div>";
+    }
+  }
+  
+  if (htmlPendientesCobro === "") {
+    document.getElementById("listaPendientesCobro").innerHTML = "<p class='text-muted text-center'>Todos los vehículos han pagado</p>";
+  } else {
+    document.getElementById("listaPendientesCobro").innerHTML = htmlPendientesCobro;
+  }
+}
+
+// Inicializar la pantalla al cargar la página
+actualizarPantalla();
+</script>
+
+</body>
+</html>

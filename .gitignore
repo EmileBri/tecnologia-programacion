@@ -1,0 +1,12 @@
+*.docx
+*.pptx
+*.pdf
+*.xlsx
+*.png
+*.jpg
+.vscode/
+__pycache__/
+*.class
+.DS_Store
+*.zip
+*.rar
